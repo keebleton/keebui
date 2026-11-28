@@ -440,7 +440,7 @@ local function Style(frame, unit)
     if name and name.SetFont then
         ns.SetFont(name, 14)
         name:SetShadowColor(0, 0, 0, 1)
-        name:SetShadowOffset(1, -1)
+        name:SetShadowOffset(0, 0)
         if bar then
             local added = extras[bar]
             if not added.name then

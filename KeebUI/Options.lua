@@ -110,6 +110,8 @@ local function Pages()
                     if on ~= nil then ns.UseQuestieTracker(not on) end
                 end },
             { kind = "toggle", label = "Raid tools", note = "Ready check, pull timer and marks bar; mark ring keybind", key = "raidTools", reload = true },
+            { kind = "toggle", label = "Unsealed Wrath alert", note = "Paladin: art beside you at 3 seal stacks, one look per seal",
+                key = "sealAlert", reload = true },
             { kind = "toggle", label = "Arcanite transmute alert", note = "Tells you when the cooldown is up", key = "transmute", reload = true },
             { kind = "button", label = "Errors", note = "Print anything that went wrong this session",
                 text = "Show", click = function() SlashCmdList.KEEBUI("errors") end },

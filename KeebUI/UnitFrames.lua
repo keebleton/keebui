@@ -354,21 +354,48 @@ local function Create(unit, label, width, height, x, y, opts)
     fill:SetAllPoints()
     fill:SetColorTexture(0, 0, 0, 1)
 
-    -- square portrait on the outer side; the bars take the rest of the width
+    -- Portrait on the outer side, its two outer corners rounded (the side
+    -- that meets the bars stays square). Its black outline is shaped the
+    -- same way, so the frame's own square black edge stops short of it.
     local left, right = 0, 0
     local textInset = 0
     if opts.portrait then
+        local shape = ns.MEDIA .. (opts.portrait == "LEFT" and "PortraitLeft" or "PortraitRight")
         local holder = CreateFrame("Frame", nil, f)
         holder:SetSize(height, height)
         holder:SetPoint(opts.portrait)
+        local function Shaped(texture, inset)
+            local mask = holder:CreateMaskTexture()
+            mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetPoint("TOPLEFT", holder, "TOPLEFT", -inset, inset)
+            mask:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", inset, -inset)
+            texture:AddMaskTexture(mask)
+        end
+        local outline = holder:CreateTexture(nil, "BACKGROUND", nil, -8)
+        outline:SetPoint("TOPLEFT", -1, 1)
+        outline:SetPoint("BOTTOMRIGHT", 1, -1)
+        outline:SetColorTexture(0, 0, 0, 1)
+        Shaped(outline, 1)
         local back = holder:CreateTexture(nil, "BACKGROUND")
         back:SetAllPoints()
         back:SetColorTexture(0.07, 0.07, 0.07, 1)
+        Shaped(back, 0)
         -- a static picture of the unit's face
         f.portrait2D = holder:CreateTexture(nil, "ARTWORK")
         f.portrait2D:SetAllPoints()
-        f.portrait2D:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+        f.portrait2D:SetTexCoord(0.1, 0.9, 0.1, 0.9) -- just enough zoom that the round picture fills the rounded corners
+        Shaped(f.portrait2D, 0)
         if opts.portrait == "LEFT" then left = height + 1 else right = -(height + 1) end
+        -- the frame's square black edge and backing cover the bars only
+        -- (plus the 1-pixel divider between bars and portrait)
+        local from, to = 0, 0
+        if opts.portrait == "LEFT" then from = height else to = -height end
+        edge:ClearAllPoints()
+        edge:SetPoint("TOPLEFT", from - 1, 1)
+        edge:SetPoint("BOTTOMRIGHT", to + 1, -1)
+        fill:ClearAllPoints()
+        fill:SetPoint("TOPLEFT", from, 0)
+        fill:SetPoint("BOTTOMRIGHT", to, 0)
     end
 
     f.health = ns.Bar(f)
@@ -399,7 +426,7 @@ local function Create(unit, label, width, height, x, y, opts)
     if f.power then
         -- full-height power bars carry a percentage; the pet's thin one only shows numbers on hover
         f.powerPercent = not opts.powerHeight
-        f.powerText = ns.Text(top, f.powerPercent and 11 or 13, "CENTER")
+        f.powerText = ns.Text(top, f.powerPercent and 10 or 13, "CENTER")
         f.powerText:SetPoint("CENTER", f.power, "CENTER", 0, 0)
     end
     f:HookScript("OnEnter", function(self)
@@ -511,17 +538,43 @@ local function Create(unit, label, width, height, x, y, opts)
         glow:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
         glow:SetPoint("TOPLEFT", (f.barLeft or 0) - 6, 6)
         glow:SetPoint("BOTTOMRIGHT", (f.barRight or 0) + 6, -6)
-        local soft = glow:CreateTexture(nil, "BACKGROUND", nil, -8)
-        soft:SetAllPoints()
-        soft:SetColorTexture(0.9, 0.1, 0.1, 0.28)
-        local mid = glow:CreateTexture(nil, "BACKGROUND", nil, -7)
-        mid:SetPoint("TOPLEFT", 2, -2)
-        mid:SetPoint("BOTTOMRIGHT", -2, 2)
-        mid:SetColorTexture(0.9, 0.1, 0.1, 0.45)
-        local rim = glow:CreateTexture(nil, "BACKGROUND", nil, -6)
-        rim:SetPoint("TOPLEFT", 4, -4)
-        rim:SetPoint("BOTTOMRIGHT", -4, 4)
-        rim:SetColorTexture(0.95, 0.12, 0.12, 0.95)
+        -- Three bands, each 2 pixels further in. At the portrait's end each
+        -- band is a square piece with its outer corners rounded (the same
+        -- shape as the portrait), so the glow follows the frame's outline;
+        -- the rest of the band is a plain strip.
+        local side = opts.portrait
+        local shape = side and (ns.MEDIA .. (side == "LEFT" and "PortraitLeft" or "PortraitRight"))
+        local function Band(inset, sublevel, r, g, b, a)
+            local tall = height + 2 * (6 - inset)
+            if not shape then
+                local t = glow:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+                t:SetPoint("TOPLEFT", inset, -inset)
+                t:SetPoint("BOTTOMRIGHT", -inset, inset)
+                t:SetColorTexture(r, g, b, a)
+                return
+            end
+            local cap = glow:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+            cap:SetSize(tall, tall)
+            cap:SetColorTexture(r, g, b, a)
+            local mask = glow:CreateMaskTexture()
+            mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(cap)
+            cap:AddMaskTexture(mask)
+            local strip = glow:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+            strip:SetColorTexture(r, g, b, a)
+            if side == "LEFT" then
+                cap:SetPoint("TOPLEFT", inset, -inset)
+                strip:SetPoint("TOPLEFT", cap, "TOPRIGHT")
+                strip:SetPoint("BOTTOMRIGHT", -inset, inset)
+            else
+                cap:SetPoint("TOPRIGHT", -inset, -inset)
+                strip:SetPoint("TOPRIGHT", cap, "TOPLEFT")
+                strip:SetPoint("BOTTOMLEFT", inset, inset)
+            end
+        end
+        Band(0, -8, 0.9, 0.1, 0.1, 0.28)
+        Band(2, -7, 0.9, 0.1, 0.1, 0.45)
+        Band(4, -6, 0.95, 0.12, 0.12, 0.95)
         glow:Hide()
         f.combat = glow
         -- group leader crown on the frame's top-left corner (you are not in
@@ -677,33 +730,59 @@ local function InitBlizzard()
         mana = ns.BlizzBar("player", "manabar") and true or false,
     }
 
+    -- How each bar looked before KeebUI touched it, so it can be put back:
+    -- only players get a class colour. Everything else (mobs, NPCs, pets) is
+    -- left exactly as Blizzard draws it. Kept here, not written onto the
+    -- game's frames.
+    local stock = {}
+    for _, bar in pairs(bars) do
+        local entry = { flat = false }
+        pcall(function()
+            local texture = bar:GetStatusBarTexture()
+            entry.atlas = texture and texture.GetAtlas and texture:GetAtlas() or nil
+            entry.file = texture and texture:GetTexture() or nil
+            entry.r, entry.g, entry.b = bar:GetStatusBarColor()
+        end)
+        stock[bar] = entry
+    end
+
     local painting = false
     local function Paint(unit)
         local bar = bars[unit]
         if not bar or painting or not UnitExists(unit) then return end
+        local entry = stock[bar]
         painting = true
         pcall(function()
-            -- The bar art is drawn green and shaded; tinting even a greyed-out
-            -- copy of it left class colours dull. So the fill is a plain white
-            -- texture (the frame's own border and shape stay), tinted with the
-            -- full class colour.
-            if bar.keebFlat ~= true then
-                bar.keebFlat = true
-                bar:SetStatusBarTexture(ns.TEX)
-            end
             local r, g, b, hidden = ns.ClassColorOf(unit)
             if hidden or r then
+                -- A player. The bar art is drawn green and shaded, and tinting
+                -- it left class colours dull, so the fill becomes a plain white
+                -- texture (the frame's border and shape stay) in the full colour.
+                if not entry.flat then
+                    entry.flat = true
+                    bar:SetStatusBarTexture(ns.TEX)
+                end
                 bar:SetStatusBarColor(r, g, b)
-            else
-                bar:SetStatusBarColor(ns.UnitColor(unit))
+            elseif entry.flat then
+                -- not a player any more: Blizzard's own art and colour back
+                entry.flat = false
+                local art = entry.atlas or entry.file
+                if art then bar:SetStatusBarTexture(art) end
+                if entry.r then bar:SetStatusBarColor(entry.r, entry.g, entry.b) end
             end
         end)
         painting = false
     end
 
     for unit, bar in pairs(bars) do
-        -- whenever the game recolours the bar, put ours back
-        hooksecurefunc(bar, "SetStatusBarColor", function() Paint(unit) end)
+        hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b)
+            if painting then return end
+            local entry = stock[bar]
+            -- a colour the game itself chose for a non-player: remember it as the stock look
+            if not entry.flat and not ns.IsSecret(r) and r then entry.r, entry.g, entry.b = r, g, b end
+            -- for a player, put the class colour back
+            Paint(unit)
+        end)
     end
 
     local events = CreateFrame("Frame")

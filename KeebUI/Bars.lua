@@ -112,7 +112,7 @@ local function Apply(button)
             hotkey:SetFont(STANDARD_TEXT_FONT, 15, "THICKOUTLINE")
         end
         hotkey:SetShadowColor(0, 0, 0, 1)
-        hotkey:SetShadowOffset(1, -1)
+        hotkey:SetShadowOffset(0, 0)
         if not added.hotkeyHooked then
             added.hotkeyHooked = true
             -- The game tints keybinds a dull grey when in range (and red when
@@ -141,7 +141,7 @@ local function Apply(button)
     if count then
         ns.SetFont(count, 14)
         count:SetShadowColor(0, 0, 0, 1)
-        count:SetShadowOffset(1, -1)
+        count:SetShadowOffset(0, 0)
         count:ClearAllPoints()
         count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
     end

@@ -14,7 +14,8 @@ local DEFAULTS = {
     chrome = true,      -- slim XP bar, flat menu buttons, quieter quest tracker
     tracker = true,     -- scrollable quest list in place of the built-in tracker
     skin = true,        -- flat tooltip
-    raidTools = true,   -- ready check / pull timer / marks bar, and the mark ring
+    raidTools = true,
+    sealAlert = true,   -- paladins: art beside your character when Unsealed Wrath is ready   -- ready check / pull timer / marks bar, and the mark ring
     plates = true,      -- flat nameplates
     trinkets = true,    -- two trinket buttons with a bag pop-up
     fiveSecond = true,  -- five-second-rule marker on your mana bar
@@ -273,7 +274,7 @@ function ns.Text(parent, size, justify)
     ns.SetFont(fs, size)
     fs:SetTextColor(1, 1, 1)
     fs:SetShadowColor(0, 0, 0, 1)
-    fs:SetShadowOffset(1, -1)
+    fs:SetShadowOffset(0, 0)
     fs:SetJustifyH(justify or "LEFT")
     fs:SetWordWrap(false)
     return fs

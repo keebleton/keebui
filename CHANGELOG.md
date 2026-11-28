@@ -1,4 +1,13 @@
-# KeebUI 0.9.7
+# KeebUI 0.9.8
+
+**Restart the game after updating** (not just `/reload`): this version adds new files.
+
+- **Rounded portraits.** The player and target portraits have rounded outer corners, and the red combat glow follows the same shape.
+- **Crisper text.** KeebUI's text now has an outline only, without the drop shadow that made numbers look doubled. The mana percentage is a touch smaller so it sits inside its bar.
+- **Paladins: Unsealed Wrath alert.** At 3 stacks of a seal's Echo, glowing art appears on each side of your character, with a different look for each seal. Turn it off under Extras. If you use SpellActivationOverlay, untick its Unsealed Wrath effect so you don't see both.
+- **Blizzard frames:** only players get a class colour now. Mobs and NPCs keep Blizzard's own health bar.
+
+New in 0.9.7:
 
 - **Questie: no more two quest lists.** If Questie's own tracker is on, KeebUI's quest list now stays out of its way. To use KeebUI's list instead, type `/keebui questie` (or use the button under Extras); the same command switches back. With KeebUI's list in use, right-click a quest for **Show on map** and, with TomTom, **Set waypoint**, both from Questie.
 - **Role icons on raid and party frames** (optional): show tank and healer icons, or everyone's, under Cell in `/keebui frames`. Off unless you turn it on.
