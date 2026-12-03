@@ -1,6 +1,9 @@
-# KeebUI 0.9.8
+# KeebUI 0.9.9
 
-**Restart the game after updating** (not just `/reload`): this version adds new files.
+- **Hunters: pet happiness.** KeebUI's pet frame now shows the pet's happiness face beside it, with damage and loyalty on hover, and warns you on screen when your pet becomes unhappy. Before this there was no indicator at all, and a neglected pet could run away.
+- **Blizzard frames:** the class-coloured health bar now lines up with incoming heals, and is the same shade as the swing timer.
+
+New in 0.9.8:
 
 - **Rounded portraits.** The player and target portraits have rounded outer corners, and the red combat glow follows the same shape.
 - **Crisper text.** KeebUI's text now has an outline only, without the drop shadow that made numbers look doubled. The mana percentage is a touch smaller so it sits inside its bar.

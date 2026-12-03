@@ -11,6 +11,7 @@ ns.FRAME_Y = 215
 local POWER_HEIGHT = 12
 local MANA_COLOR = { 0.27, 0.56, 1 } -- the game's own mana blue is very dark; this one reads at a glance
 local AURA_SIZE, AURA_MAX = 22, 8
+local InitPetHappiness -- defined further down
 local frames = {}
 
 ---------------------------------------------------------------------------
@@ -681,6 +682,88 @@ end
 ---------------------------------------------------------------------------
 -- Module
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Pet happiness (hunters). A pet that stays unhappy loses loyalty and
+-- eventually runs away, and KeebUI's pet frame replaces the Blizzard one that
+-- used to show it. So the pet frame carries the game's own little face:
+-- green happy, yellow content, red unhappy. When it drops to unhappy you are
+-- also told in chat and across the screen, once each time it happens.
+---------------------------------------------------------------------------
+-- the game's own three faces
+local FACE = { [1] = "UI-PetMad", [2] = "UI-PetNeutral", [3] = "UI-PetHappiness" }
+local MOOD = { "Unhappy", "Content", "Happy" }
+
+function InitPetHappiness(f)
+    if not f or select(2, UnitClass("player")) ~= "HUNTER" then return end
+    -- on this client the function lives under C_PetInfo; older ones have it as a plain global
+    local Happiness = (C_PetInfo and C_PetInfo.GetPetHappiness) or GetPetHappiness
+    if not Happiness then
+        ns.db.petNote = "this client has no pet happiness function"
+        return
+    end
+
+    local holder = CreateFrame("Frame", nil, f)
+    holder:SetSize(18, 18)
+    holder:SetPoint("LEFT", f, "RIGHT", 5, 0)
+    local face = holder:CreateTexture(nil, "ARTWORK")
+    face:SetAllPoints()
+    holder:Hide()
+
+    local mood, damage, loyalty
+    holder:EnableMouse(true)
+    holder:SetScript("OnEnter", function(self)
+        if not mood then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Pet is " .. MOOD[mood]:lower())
+        if damage then GameTooltip:AddLine(("Deals %d%% of normal damage"):format(damage), 1, 1, 1) end
+        if loyalty then
+            GameTooltip:AddLine(loyalty > 0 and "Gaining loyalty" or (loyalty < 0 and "Losing loyalty" or "Loyalty steady"), 1, 1, 1)
+        end
+        if mood == 1 then GameTooltip:AddLine("Feed it, or it will eventually run away.", 1, 0.4, 0.4, true) end
+        GameTooltip:Show()
+    end)
+    holder:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local warned = false
+    local function Update()
+        if not UnitExists("pet") then
+            holder:Hide()
+            mood = nil
+            return
+        end
+        local now, dmg, rate = Happiness()
+        now, damage, loyalty = Clean(now), Clean(dmg), Clean(rate)
+        if not (now and FACE[now]) then
+            holder:Hide() -- not a pet that has moods (or the game is not saying)
+            mood = nil
+            return
+        end
+        mood = now
+        face:SetAtlas(FACE[now])
+        holder:Show()
+        if now == 1 and not warned then
+            warned = true
+            local text = "Your pet is unhappy. Feed it."
+            ns.Print(text)
+            if RaidNotice_AddMessage and RaidWarningFrame then
+                pcall(RaidNotice_AddMessage, RaidWarningFrame, text, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.3, b = 0.3 })
+            end
+        elseif now > 1 then
+            warned = false
+        end
+    end
+    local SafeUpdate = ns.Safe("pet happiness", Update)
+
+    local events = CreateFrame("Frame")
+    pcall(events.RegisterUnitEvent, events, "UNIT_HAPPINESS", "pet")
+    events:RegisterUnitEvent("UNIT_PET", "player")
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:SetScript("OnEvent", function() C_Timer.After(0.2, SafeUpdate) end)
+    -- in case the game does not announce mood changes on this client
+    C_Timer.NewTicker(5, SafeUpdate)
+    SafeUpdate()
+end
+
 local function Init()
     -- x from screen centre, y from screen bottom: player and target flank the
     -- middle, just above the stacked action bars
@@ -697,6 +780,7 @@ local function Init()
     local petY = ns.PetClass() and (ns.FRAME_Y - 22 - 9 - 10.5) or (ns.FRAME_Y - 53)
     Create("pet", "Pet", PET_WIDTH, 21, -250 - (ns.FRAME_WIDTH - PET_WIDTH) / 2, petY,
         { textSize = 12, power = true, powerHeight = 4 })
+    pcall(InitPetHappiness, _G.KeebUI_pet)
 
     ns.Retire("PlayerFrame", { "healthbar", "manabar", "PlayerFrameHealthBar", "PlayerFrameManaBar" })
     ns.Retire("TargetFrame", { "healthbar", "manabar", "spellbar", "TargetFrameSpellBar", "totFrame", "TargetFrameToT" })
@@ -760,14 +844,34 @@ local function InitBlizzard()
                 -- texture (the frame's border and shape stay) in the full colour.
                 if not entry.flat then
                     entry.flat = true
-                    bar:SetStatusBarTexture(ns.TEX)
+                    -- Change the picture ON the bar's existing fill, not the
+                    -- fill itself: Blizzard's incoming-heal and absorb pieces
+                    -- are attached to that fill and share its shape mask, and
+                    -- giving the bar a new fill left them out of step with it.
+                    local fill = bar:GetStatusBarTexture()
+                    if fill and fill.SetTexture then
+                        fill:SetTexture(ns.TEX)
+                    else
+                        bar:SetStatusBarTexture(ns.TEX)
+                    end
                 end
-                bar:SetStatusBarColor(r, g, b)
+                -- the same shade of the class colour as KeebUI's own frames and
+                -- the swing timer (85%), so the bar and the timer under it match;
+                -- a hidden colour (battlegrounds) can only be passed on as it is
+                if hidden then
+                    bar:SetStatusBarColor(r, g, b)
+                else
+                    bar:SetStatusBarColor(r * 0.85, g * 0.85, b * 0.85)
+                end
             elseif entry.flat then
                 -- not a player any more: Blizzard's own art and colour back
                 entry.flat = false
-                local art = entry.atlas or entry.file
-                if art then bar:SetStatusBarTexture(art) end
+                local fill = bar:GetStatusBarTexture()
+                if fill and entry.atlas and fill.SetAtlas then
+                    fill:SetAtlas(entry.atlas)
+                elseif fill and entry.file then
+                    fill:SetTexture(entry.file)
+                end
                 if entry.r then bar:SetStatusBarColor(entry.r, entry.g, entry.b) end
             end
         end)
